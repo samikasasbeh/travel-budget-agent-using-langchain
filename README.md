@@ -2,20 +2,21 @@
 
 A Python agent that estimates trip costs from prices supplied by the user. It can calculate lodging and transport costs, compare the total with a budget, and explain the result.
 
-This personal project uses LangChain's `create_agent` API to connect a chat model with travel calculation tools. It includes a local demonstration, an optional live model connection, and offline checks.
+This personal project uses a text ReAct prompt to connect a chat model with travel calculation tools. It also includes a structured `create_agent` implementation, a local demonstration, and offline checks.
 
 ## What's included
 
 | Feature | What it does | Where to look |
 | --- | --- | --- |
-| Agent | Connects the chat model, tools and system instructions, then runs the tool loop. | [build_agent in agent.py](agent.py) |
+| ReAct agent | Runs the text prompt and executes tool actions in a loop. | [react_agent.py](react_agent.py) |
+| Structured agent | Runs the alternative tool-calling loop with `create_agent`. | [build_agent in agent.py](agent.py) |
 | Custom tools | Calculates hotel and transport costs and checks the total against a budget. | [travel_tools.py](travel_tools.py) |
 | Tool definitions | Uses `@tool` and typed inputs to describe each calculation to the model. | [travel_tools.py](travel_tools.py) |
 | Tool collection | Groups the available tools in `TRAVEL_TOOLS`. | [travel_tools.py](travel_tools.py) |
-| Prompt template | Formats the system instructions with the task before creating the agent. | [prompts.py](prompts.py) |
+| Prompt template | Defines the ReAct instructions and the tool, question and scratchpad placeholders. | [prompts.py](prompts.py) |
 | Tool results | Shows tool calls and returned values with the `--show-tools` option. | [agent.py](agent.py) |
 | Local demonstration | Runs the calculations directly without an API key. | [run_demo in agent.py](agent.py) |
-| Offline checks | Checks calculations, input validation and a scripted agent tool loop. | [tests/test_agent.py](tests/test_agent.py) |
+| Offline checks | Checks calculations, input validation and both scripted agent loops. | [tests](tests) |
 
 ## How it works
 
@@ -35,7 +36,7 @@ The final answer can say that the trip costs €450 and leaves €50. The model 
 
 ### Thought, action, observation
 
-The [system prompt template](prompts.py) instructs the agent to follow this pattern when a calculation is needed.
+The [ReAct prompt template](prompts.py) instructs the agent to follow this pattern when a calculation is needed.
 
 | Step | What happens in this project |
 | --- | --- |
@@ -43,36 +44,30 @@ The [system prompt template](prompts.py) instructs the agent to follow this patt
 | Action | The model requests `calculate_hotel_cost` with `nightly_rate=120` and `nights=3`. |
 | Observation | LangChain returns the tool result, `360.0`, to the model. |
 
-The model can then request another tool or answer the user. With `create_agent`, actions and observations are carried in tool call and tool result messages. The prompt asks the model to keep its internal reasoning private.
+The model can then request another tool or answer the user. The prompt asks for a brief next-step description in the Thought line and keeps internal reasoning private.
 
 ## Agent implementation
 
-The model receives tool definitions and returns tool calls as structured messages. LangChain runs the tools and adds their results to the agent's message history.
+The default mode uses LangChain Classic's `create_react_agent` and `AgentExecutor`. The prompt is created with `PromptTemplate.from_template`. The agent fills the tool descriptions and names when it is built, and the executor supplies the question and previous tool steps on each model call.
 
 | Component | Role |
 | --- | --- |
-| `TRAVEL_TOOLS` | Supplies the tool definitions and their input schemas. |
-| `agent.invoke` | Starts the loop with the user's question as a message. |
-| Message history | Carries tool calls and results through the loop. |
-| `PromptTemplate.from_template` | [prompts.py](prompts.py) formats the task into the system instructions. |
-| `create_agent` | [Builds the model and tool loop](https://reference.langchain.com/python/langchain/agents/factory/create_agent). |
+| `{tools}` | Tool names, descriptions and argument schemas rendered from `TRAVEL_TOOLS`. |
+| `{tool_names}` | A comma-separated list of available tool names. |
+| `{input}` | The user's question passed to `invoke`. |
+| `{agent_scratchpad}` | Previous actions and tool results, added by the executor as the loop progresses. It starts empty. |
 
-The core setup in [agent.py](agent.py) uses the formatted instructions and the tool collection.
+The template in [prompts.py](prompts.py) is connected to the executor in [react_agent.py](react_agent.py). The core calls look like this
 
 ```python
-agent = create_agent(
-    model=model,
-    tools=TRAVEL_TOOLS,
-    system_prompt=SYSTEM_PROMPT,
-)
-
-result = agent.invoke({
-    "messages": [{"role": "user", "content": "Can I afford this trip?"}]
-})
-print(result["messages"][-1].content)
+executor = build_react_agent(model)
+result = executor.invoke({"input": "Can I afford this trip?"})
+print(result["output"])
 ```
 
-The example question above lacks prices, so the agent should ask for the amounts it needs.
+The parser reads the action name and JSON arguments from the model's response. The executor runs the tool and adds its observation to the scratchpad. The example question above lacks prices, so the agent should ask for the amounts it needs.
+
+The optional `--agent-mode modern` uses `create_agent` with structured tool-call messages. LangChain recommends this API for production applications. The text ReAct mode makes the prompt and scratchpad visible for this project.
 
 ## Run locally
 
@@ -112,7 +107,11 @@ python agent.py --show-tools
 python agent.py --question "Can I afford 4 nights at 95 euros each and a 45 euro ticket with a 500 euro budget?" --show-tools
 ```
 
-Live requests send the question and tool results to the model provider and may incur charges. The `--show-tools` flag prints the calls and results returned in the agent messages.
+Live requests send the question and tool results to the model provider and may incur charges. The `--show-tools` flag prints tool calls and results. To use the structured agent, run
+
+```bash
+python agent.py --agent-mode modern --show-tools
+```
 
 ## Check the project
 
@@ -129,5 +128,6 @@ The agent calculates costs from supplied prices. It does not search for live far
 ## LangChain references
 
 - [Agents](https://docs.langchain.com/oss/python/langchain/agents)
+- [ReAct agent and required prompt variables](https://reference.langchain.com/python/langchain-classic/agents/react/agent/create_react_agent)
 - [Tools and the `@tool` decorator](https://docs.langchain.com/oss/python/langchain/tools)
 - [PromptTemplate.from_template](https://reference.langchain.com/python/langchain-core/prompts/prompt/PromptTemplate/from_template)

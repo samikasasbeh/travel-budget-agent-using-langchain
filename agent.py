@@ -9,6 +9,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 from langchain_openai import ChatOpenAI
 
 from prompts import SYSTEM_PROMPT
+from react_agent import build_react_agent
 from travel_tools import TRAVEL_TOOLS, calculate_hotel_cost, calculate_transport_cost, check_budget
 
 EXAMPLE_QUESTION = (
@@ -41,6 +42,8 @@ def main() -> None:
     parser.add_argument("--question", default=EXAMPLE_QUESTION, help="Travel budget question")
     parser.add_argument("--demo", action="store_true", help="Run the local tools without a model")
     parser.add_argument("--show-tools", action="store_true", help="Print tool calls and results")
+    parser.add_argument("--agent-mode", choices=["react", "modern"], default="react",
+                        help="Use the text ReAct prompt or structured tool calling")
     args = parser.parse_args()
     load_dotenv()
 
@@ -51,6 +54,14 @@ def main() -> None:
         parser.exit(1, "Set OPENAI_API_KEY in .env or your environment, or use --demo.\n")
 
     model = ChatOpenAI(model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"), temperature=0)
+    if args.agent_mode == "react":
+        result = build_react_agent(model).invoke({"input": args.question})
+        if args.show_tools:
+            for action, observation in result["intermediate_steps"]:
+                print(f"Tool call: {action.tool} {action.tool_input}")
+                print(f"Tool result ({action.tool}): {observation}")
+        print(result["output"])
+        return
     agent = build_agent(model)
     result = agent.invoke(
         {"messages": [{"role": "user", "content": args.question}]},
