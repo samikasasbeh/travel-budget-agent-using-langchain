@@ -33,6 +33,18 @@ For example, a user can ask whether three hotel nights at €120 each and a €9
 
 The final answer can say that the trip costs €450 and leaves €50. The model chooses which tools to call and their order. The local demo runs the same calculations in a fixed order.
 
+### Thought, action, observation
+
+The [system prompt template](prompts.py) instructs the agent to follow this pattern when a calculation is needed.
+
+| Step | What happens in this project |
+| --- | --- |
+| Thought | The model decides which calculation it needs, such as the hotel cost. |
+| Action | The model requests `calculate_hotel_cost` with `nightly_rate=120` and `nights=3`. |
+| Observation | LangChain returns the tool result, `360.0`, to the model. |
+
+The model can then request another tool or answer the user. With `create_agent`, actions and observations are carried in tool call and tool result messages. The prompt asks the model to keep its internal reasoning private.
+
 ## How this relates to the course screenshots
 
 The course shows a text based ReAct prompt with `create_react_agent` and `AgentExecutor`. This project uses LangChain's current tool calling agent. The model receives tool definitions and returns tool calls as structured messages.
