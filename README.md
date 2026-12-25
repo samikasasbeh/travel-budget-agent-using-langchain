@@ -1,4 +1,4 @@
-# Travel Budget Agent using LangChain
+# Travel Budget Agent (using LangChain)
 
 A Python agent that estimates trip costs from prices supplied by the user. It can calculate lodging and transport costs, compare the total with a budget, and explain the result.
 
