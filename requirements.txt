@@ -1,0 +1,5 @@
+langchain==1.7.1
+langchain-openai==1.8.11
+langchain-core==1.9.6
+pydantic==2.14.4
+python-dotenv==1.2.4
