@@ -2,7 +2,7 @@
 
 A Python agent that estimates trip costs from prices supplied by the user. It can calculate lodging and transport costs, compare the total with a budget, and explain the result.
 
-The project follows the tool and agent workflow from the LangChain course using the current `create_agent` API. It includes a local demonstration, an optional live model connection, and offline checks.
+This personal project uses LangChain's `create_agent` API to connect a chat model with travel calculation tools. It includes a local demonstration, an optional live model connection, and offline checks.
 
 ## What's included
 
@@ -45,17 +45,17 @@ The [system prompt template](prompts.py) instructs the agent to follow this patt
 
 The model can then request another tool or answer the user. With `create_agent`, actions and observations are carried in tool call and tool result messages. The prompt asks the model to keep its internal reasoning private.
 
-## How this relates to the course screenshots
+## Agent implementation
 
-The course shows a text based ReAct prompt with `create_react_agent` and `AgentExecutor`. This project uses LangChain's current tool calling agent. The model receives tool definitions and returns tool calls as structured messages.
+The model receives tool definitions and returns tool calls as structured messages. LangChain runs the tools and adds their results to the agent's message history.
 
-| Course component | In this project |
+| Component | Role |
 | --- | --- |
-| `{tools}` and `{tool_names}` | LangChain supplies the tool schemas from `TRAVEL_TOOLS`. |
-| `{input}` | The question is passed as a user message to `agent.invoke`. |
-| `{agent_scratchpad}` | The agent's message history carries tool calls and results through the loop. |
+| `TRAVEL_TOOLS` | Supplies the tool definitions and their input schemas. |
+| `agent.invoke` | Starts the loop with the user's question as a message. |
+| Message history | Carries tool calls and results through the loop. |
 | `PromptTemplate.from_template` | [prompts.py](prompts.py) formats the task into the system instructions. |
-| `create_react_agent` and `AgentExecutor` | [create_agent](https://reference.langchain.com/python/langchain/agents/factory/create_agent) builds the model and tool loop. |
+| `create_agent` | [Builds the model and tool loop](https://reference.langchain.com/python/langchain/agents/factory/create_agent). |
 
 The core setup in [agent.py](agent.py) uses the formatted instructions and the tool collection.
 
@@ -131,4 +131,3 @@ The agent calculates costs from supplied prices. It does not search for live far
 - [Agents](https://docs.langchain.com/oss/python/langchain/agents)
 - [Tools and the `@tool` decorator](https://docs.langchain.com/oss/python/langchain/tools)
 - [PromptTemplate.from_template](https://reference.langchain.com/python/langchain-core/prompts/prompt/PromptTemplate/from_template)
-- [ReAct prompt API used in the course](https://reference.langchain.com/python/langchain-classic/agents/react/agent/create_react_agent)
